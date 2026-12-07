@@ -28,6 +28,18 @@ export function loadConfig() {
     console.warn("Warning: ADMIN_API_KEY not set — GET /api/leads (the admin leads viewer) is disabled.");
   }
 
+  // The CMS prefix is made publicly readable; résumés must stay private. They
+  // share a bucket, so the two folders must never be the same or nested.
+  const cmsPrefix = (process.env.CMS_UPLOAD_PREFIX || "cms").replace(/^\/+|\/+$/g, "");
+  const resumePrefix = (process.env.S3_RESUME_PREFIX || "careers-resumes").replace(/^\/+|\/+$/g, "");
+  const nested = (a, b) => a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
+  if (!cmsPrefix || !resumePrefix || nested(cmsPrefix, resumePrefix)) {
+    throw new Error(
+      `CMS_UPLOAD_PREFIX ("${cmsPrefix}") and S3_RESUME_PREFIX ("${resumePrefix}") must be two separate, ` +
+      `non-empty folders — CMS uploads are public and résumés are private.`
+    );
+  }
+
   return {
     port: process.env.PORT || 4000,
     databaseUrl: process.env.DATABASE_URL,
@@ -36,7 +48,7 @@ export function loadConfig() {
     awsAccessKeyId: process.env.AWS_ACCESS_KEY_ID,
     awsSecretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
     resumeBucket: process.env.AWS_STORAGE_BUCKET_NAME,
-    resumePrefix: process.env.S3_RESUME_PREFIX || "careers-resumes",
+    resumePrefix,
     sesFromEmail: process.env.SES_FROM_EMAIL,
     hrEmail: process.env.HR_EMAIL,
     generalNotifyEmail: process.env.GENERAL_NOTIFY_EMAIL,
@@ -45,7 +57,7 @@ export function loadConfig() {
     isProd: process.env.NODE_ENV === "production",
     // CMS uploads live under their own prefix, which (unlike the private
     // résumé prefix) is meant to be publicly readable — see DEPLOYMENT.md.
-    cmsUploadPrefix: (process.env.CMS_UPLOAD_PREFIX || "cms").replace(/^\/+|\/+$/g, ""),
+    cmsUploadPrefix: cmsPrefix,
     cmsPublicBaseUrl: (process.env.CMS_PUBLIC_BASE_URL ||
       `https://${process.env.AWS_STORAGE_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com`).replace(/\/+$/, ""),
   };

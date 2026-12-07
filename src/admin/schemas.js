@@ -13,7 +13,7 @@
    its key in content/cms.js and server/src/cms/keys.js.
    ============================================================ */
 import { IR_SECTIONS } from "../ir-data";
-import { inferSchema } from "./auto";
+import { inferSchema, SLUG_RE } from "./auto";
 import { SITE_PAGES } from "../site";
 import { FIG } from "../figures";
 
@@ -176,9 +176,9 @@ SCHEMAS.home = {
       proofContext: { label: "Outcomes — 'Context' label" }, proofSolution: { label: "Outcomes — 'Solution' label" }, proofOutcome: { label: "Outcomes — 'Outcome' label" },
       proofLink: { label: "Outcomes — link text" }, proofNote: { label: "Outcomes — footnote" },
       costEyebrow: { label: "Cost story — small label" }, costTitle: { label: "Cost story — heading", help: HL }, costLead: { label: "Cost story — paragraph" },
-      chart1Eyebrow: { label: "Chart 1 — small label" }, chart1Title: { label: "Chart 1 — heading" }, chart1Image: { label: "Chart 1 — image", type: "file", image: true, accept: "image/jpeg,image/png,image/webp,image/svg+xml" }, chart1Caption: { label: "Chart 1 — caption" },
+      chart1Eyebrow: { label: "Chart 1 — small label" }, chart1Title: { label: "Chart 1 — heading" }, chart1Image: { label: "Chart 1 — image", type: "file", image: true, accept: "image/jpeg,image/png,image/webp" }, chart1Caption: { label: "Chart 1 — caption" },
       chart2Eyebrow: { label: "Chart 2 (month-wise) — small label" }, chart2Title: { label: "Chart 2 — heading" }, chart2Caption: { label: "Chart 2 — caption" },
-      chart3Eyebrow: { label: "Chart 3 — small label" }, chart3Title: { label: "Chart 3 — heading" }, chart3Image: { label: "Chart 3 — image", type: "file", image: true, accept: "image/jpeg,image/png,image/webp,image/svg+xml" }, chart3Caption: { label: "Chart 3 — caption" },
+      chart3Eyebrow: { label: "Chart 3 — small label" }, chart3Title: { label: "Chart 3 — heading" }, chart3Image: { label: "Chart 3 — image", type: "file", image: true, accept: "image/jpeg,image/png,image/webp" }, chart3Caption: { label: "Chart 3 — caption" },
       sparkEyebrow: { label: "SPARK — small label" }, sparkTitle: { label: "SPARK — heading", help: HL }, sparkLead: { label: "SPARK — paragraph" },
       sparkStageLink: { label: "SPARK — link on each stage" }, sparkCtaStrong: { label: "SPARK — bold start of the closing line" }, sparkCtaNote: { label: "SPARK — rest of the closing line" }, sparkCta: { label: "SPARK — button" },
       epcEyebrow: { label: "Why Integrum — small label" }, epcTitle: { label: "Why Integrum — heading" }, epcFrom: { label: "Why Integrum — left column title" }, epcTo: { label: "Why Integrum — right column title" },
@@ -190,7 +190,7 @@ SCHEMAS.home = {
     } },
     stats: { label: "Stat bar (under the hero)", hints: { n: { label: "Figure" }, u: { label: "Unit" }, s: { label: "Caption" } } },
     segments: { label: "Client segments ('Trusted by')", hints: { t: { label: "Segment" } } },
-    personas: { label: "Lanes ('I'm here to…' cards)", hints: { title: { label: "Card title" }, tag: { label: "Subtitle" }, promise: { label: "Hover text" }, next: { label: "Link text" } } },
+    personas: { label: "Lanes ('I'm here to…' cards)", hints: { personas: { uniqueKey: "id", slugFrom: "title", uniqueLabel: "Card key" }, title: { label: "Card title" }, tag: { label: "Subtitle" }, promise: { label: "Hover text" }, next: { label: "Link text" } } },
     whatWeDo: { label: "What we do — cards", hints: { title: { label: "Card title" }, body: { label: "Card text" }, go: { label: "Opens page", help: "Site path, e.g. cni or spark/a" } } },
     marquee: { label: "Scrolling ribbon words", hints: { v: { label: "Word or phrase" } } },
     proof: { label: "Measured outcomes — case cards", hints: { client: { label: "Client" }, sector: { label: "Sector tag" }, img: { label: "Image" }, go: { label: "'Read the full case' opens", help: "e.g. case/graphite-india" }, buckets: { label: "Outcome highlights", cols: ["Label", "Value"] } } },
@@ -207,7 +207,7 @@ const FIG_OPTIONS = () => Object.keys(FIG).map((k) => {
   const named = SCHEMAS.figures.root.fields.find((f) => f.name === k)?.label || k;
   return { value: k, label: `${named} — now ${FIG[k]}` };
 });
-const IMG_FIELD = (label, help = IMG_HELP) => ({ label, help, type: "file", image: true, accept: "image/jpeg,image/png,image/webp,image/svg+xml" });
+const IMG_FIELD = (label, help = IMG_HELP) => ({ label, help, type: "file", image: true, accept: "image/jpeg,image/png,image/webp" });
 const TEXT_SECTION = (help) => ({ label: "Headings & text", help: help || "Every heading, paragraph and button label on this page, top to bottom." });
 const FIG_HINTS = {
   fig: { label: "Number from Company figures", type: "select", allowEmpty: true, options: FIG_OPTIONS, help: "Keeps this tile in step with Company figures. Leave empty to type a fixed value below." },
@@ -498,6 +498,7 @@ SCHEMAS.careers = {
     growth: { label: "Learning & growth cards", hints: { h: { label: "Title" }, p: { label: "Text" } } },
     awards: { label: "Awards & certifications badges", hints: { v: { label: "Badge" } } },
     roles: { label: "Open roles", help: "Add a role to list it; remove it to close it. Filters on the page are built from each role's team.", hints: {
+      roles: { uniqueKey: "id", slugFrom: "role", uniqueLabel: "Role key" },
       role: { label: "Job title" }, team: { label: "Team (used for the filter)" }, loc: { label: "Location" }, exp: { label: "Experience" }, type: { label: "Employment type" },
       reports: { label: "Reports to" }, blurb: { label: "Short summary (on the card)" }, purpose: { label: "Role purpose" },
       groups: { label: "Responsibilities (grouped)" }, h: { label: "Group title" }, items: { label: "Points" },
@@ -520,7 +521,8 @@ SCHEMAS.cases = {
     segments: { label: "Industry tabs", hints: { name: { label: "Industry" }, blurb: { label: "Text" }, stats: { label: "Figures", cols: ["Figure", "Label"] },
       cases: { label: "Cases shown (page addresses)", item: { label: "Case page address" } } } },
     cases: { label: "Case studies (full pages)", help: "Each case's page lives at /case/<page address>.", hints: {
-      id: { label: "Page address", help: "Lower-case words joined by hyphens, e.g. cement-plant-karnataka. Changing it changes the link." },
+      cases: { uniqueKey: "id", slugFrom: "title", slugFormat: true, uniqueLabel: "Page address" },
+      id: { label: "Page address", help: "Lower-case words joined by hyphens, e.g. cement-plant-karnataka. Leave empty on a new case to make one from the title when you save. Changing it changes the link." },
       sector: { label: "Sector" }, chip: { label: "Tag line" }, cardMetric: { label: "Card metric" }, title: { label: "Title" }, summary: { label: "Summary" }, img: IMG_FIELD("Hero image"),
       meta: { label: "Key facts", cols: ["Label", "Value"] }, metrics: { label: "Outcomes at a glance" }, green: { label: "Show in green", type: "checkbox" },
       body: { label: "Body sections" }, "body.h": { label: "Section heading" }, lead: { label: "Lead-in sentence" }, p: { label: "Paragraph" }, list: { label: "Bullet points" },
@@ -536,7 +538,8 @@ SCHEMAS.articles = {
   sections: {
     text: TEXT_SECTION("Labels used on the article listing and article pages."),
     articles: { label: "Articles", help: "Each article lives at /case/article/<page address>.", hints: {
-      id: { label: "Page address", help: "Lower-case words joined by hyphens. Changing it changes the link." },
+      articles: { uniqueKey: "id", slugFrom: "title", slugFormat: true, uniqueLabel: "Page address" },
+      id: { label: "Page address", help: "Lower-case words joined by hyphens. Leave empty on a new article to make one from the title when you save. Changing it changes the link." },
       series: { label: "Series" }, part: { label: "Part" }, kicker: { label: "Topic label" }, title: { label: "Title" }, standfirst: { label: "Summary" },
       read: { label: "Reading time" }, tags: { label: "Tags" }, blocks: { label: "Article body", schema: ARTICLE_BLOCKS },
     } },
@@ -591,6 +594,21 @@ SCHEMAS.site = {
   },
 };
 
+// Two items in one list must never share an id — for case studies and
+// articles that is the page address, and the second page would be unreachable.
+function idProblems(schema, items) {
+  const out = [], seen = new Map(), what = schema.uniqueLabel || "Id";
+  items.forEach((it, i) => {
+    const id = it?.[schema.uniqueKey];
+    const name = `${schema.label} #${i + 1}${schema.summary ? ` (${schema.summary(it).title})` : ""}`;
+    if (!id) return out.push(`${name} — ${what} is empty`);
+    if (schema.slugFormat && !SLUG_RE.test(id)) out.push(`${name} — ${what} "${id}" must be lower-case words joined by hyphens`);
+    if (seen.has(id)) out.push(`${name} — ${what} "${id}" is already used by #${seen.get(id) + 1}`);
+    else seen.set(id, i);
+  });
+  return out;
+}
+
 // Checks required fields so an incomplete row can't be published. Returns a
 // list of human-readable problems (empty when the document is complete).
 export function findProblems(schema, value, path = "") {
@@ -603,6 +621,7 @@ export function findProblems(schema, value, path = "") {
       else if (f.required && (v == null || String(v).trim() === "")) out.push(`${path ? path + " — " : ""}${f.label} is empty`);
     }
   } else if (schema.type === "list") {
+    if (schema.uniqueKey) out.push(...idProblems(schema, value || []));
     if (schema.minItems && (value || []).length < schema.minItems) out.push(`${schema.label} needs at least ${schema.minItems} item${schema.minItems > 1 ? "s" : ""}`);
     (value || []).forEach((item, i) => {
       const where = `${schema.label} #${i + 1}${schema.summary ? ` (${schema.summary(item).title})` : ""}`;

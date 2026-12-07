@@ -12,12 +12,14 @@ adminUploadsRouter.use(requireAdmin());
 const MB = 1024 * 1024;
 // What the admin may upload, and how large. Videos go straight from the
 // browser to S3 via a presigned URL, so their size never touches this server.
+// No SVG: uploads are publicly readable, and an SVG can carry script that runs
+// when the file is opened directly. The site's own SVGs (logo, icons) are
+// files in /assets, which content can still point to by path.
 const ALLOWED = {
   "application/pdf": { ext: "pdf", max: 60 * MB },
   "image/jpeg":      { ext: "jpg", max: 10 * MB },
   "image/png":       { ext: "png", max: 10 * MB },
   "image/webp":      { ext: "webp", max: 10 * MB },
-  "image/svg+xml":   { ext: "svg", max: 2 * MB },
   "video/mp4":       { ext: "mp4", max: 400 * MB },
   "video/webm":      { ext: "webm", max: 400 * MB },
 };
@@ -33,7 +35,7 @@ adminUploadsRouter.post("/", async (req, res, next) => {
   const { filename, contentType, size } = req.body || {};
   const rule = ALLOWED[contentType];
   if (!rule) {
-    return res.status(400).json({ ok: false, error: "Only PDF, JPG, PNG, WebP, SVG, MP4 and WebM files can be uploaded" });
+    return res.status(400).json({ ok: false, error: "Only PDF, JPG, PNG, WebP, MP4 and WebM files can be uploaded" });
   }
   const bytes = Number(size);
   if (!Number.isFinite(bytes) || bytes <= 0) return res.status(400).json({ ok: false, error: "File size is missing" });

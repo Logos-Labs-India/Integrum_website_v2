@@ -8,6 +8,10 @@
 
    Hints apply at every depth, matched by field name; a hint keyed
    "parent.child" applies only under that parent.
+
+   A list's own hint can declare `uniqueKey` (e.g. "id") and `slugFrom` (e.g.
+   "title"): empty ids are generated on save, and duplicates block publishing.
+   `slugFormat: true` also requires lower-case-words-with-hyphens (page addresses).
    ============================================================ */
 import { I } from "../dataviz";
 
@@ -71,7 +75,7 @@ function scalarField(name, sample, hint) {
   if (typeof sample === "boolean") return { ...base, type: "checkbox" };
   const s = typeof sample === "string" ? sample : "";
   if (IMAGE_KEYS.has(name) || (LOOKS_LIKE_FILE.test(s) && LOOKS_LIKE_IMAGE.test(s))) {
-    return { ...base, type: "file", accept: "image/jpeg,image/png,image/webp,image/svg+xml", image: true };
+    return { ...base, type: "file", accept: "image/jpeg,image/png,image/webp", image: true };
   }
   if (FILE_KEYS.has(name) || LOOKS_LIKE_FILE.test(s)) {
     return { ...base, type: "file", accept: /\.(mp4|webm)/i.test(s) ? "video/mp4,video/webm" : "application/pdf,image/jpeg,image/png,image/webp,video/mp4" };
@@ -91,14 +95,55 @@ const firstString = (o) => {
 
 // A blank item shaped like the existing ones: text emptied, hidden
 // technical values (colours etc.) copied so a new card still renders.
+// `id` is never copied: it is an address or a key, and a copy would collide
+// with the item it came from. Lists with `uniqueKey` get a fresh one on save.
 function blankLike(sample) {
   if (Array.isArray(sample)) return sample.map((x) => (typeof x === "string" ? "" : blankLike(x)));
   if (sample && typeof sample === "object") {
     return Object.fromEntries(Object.entries(sample).map(([k, v]) => [
-      k, HIDDEN.has(k) ? structuredClone(v) : typeof v === "string" ? "" : typeof v === "number" ? 0 : typeof v === "boolean" ? false : Array.isArray(v) ? [] : blankLike(v),
+      k, k === "id" ? "" : HIDDEN.has(k) ? structuredClone(v) : typeof v === "string" ? "" : typeof v === "number" ? 0 : typeof v === "boolean" ? false : Array.isArray(v) ? [] : blankLike(v),
     ]));
   }
   return typeof sample === "number" ? 0 : "";
+}
+
+/* ---------- unique ids (page addresses, keys) ---------- */
+export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export function slugify(s) {
+  return String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "");
+}
+
+// Fills every empty `uniqueKey` in lists that declare one, from the item's
+// `slugFrom` field, adding -2, -3… until it's unique in that list. Returns a
+// new value (the input is not changed); ids already set are left alone.
+export function fillIds(schema, value) {
+  if (!schema || value == null) return value;
+  if (schema.type === "group") {
+    let out = value;
+    for (const f of schema.fields || []) {
+      if (f.type !== "group" && f.type !== "list") continue;
+      const next = fillIds(f, value[f.name]);
+      if (next !== value[f.name]) out = { ...out, [f.name]: next };
+    }
+    return out;
+  }
+  if (schema.type !== "list" || !Array.isArray(value)) return value;
+  let items = value;
+  if (schema.item?.type === "group" || schema.item?.type === "list") {
+    items = value.map((it) => fillIds(schema.item, it));
+  }
+  const key = schema.uniqueKey;
+  if (!key) return items.some((x, i) => x !== value[i]) ? items : value;
+  const used = new Set(items.map((x) => x?.[key]).filter(Boolean));
+  return items.map((it) => {
+    if (!it || typeof it !== "object" || it[key]) return it;
+    const base = slugify(it[schema.slugFrom]) || "item";
+    let id = base, n = 2;
+    while (used.has(id)) id = `${base}-${n++}`;
+    used.add(id);
+    return { ...it, [key]: id };
+  });
 }
 
 export function inferSchema(value, { name = "", label, help, hints = {}, parent = "" } = {}) {
@@ -131,6 +176,7 @@ export function inferSchema(value, { name = "", label, help, hints = {}, parent 
     }
     return {
       type: "list", name, label: lbl, help: hint.help ?? help, addLabel: hint.addLabel || "Add", fixed: !!hint.fixed,
+      uniqueKey: hint.uniqueKey, slugFrom: hint.slugFrom, slugFormat: hint.slugFormat, uniqueLabel: hint.uniqueLabel,
       summary: (x) => ({ title: String(firstString(x) || "Untitled").slice(0, 120) }),
       newItem: () => (sample === undefined ? "" : blankLike(sample)),
       item,

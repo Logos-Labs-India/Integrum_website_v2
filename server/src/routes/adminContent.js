@@ -119,7 +119,8 @@ adminContentRouter.post("/:key/publish", requirePublisher, async (req, res, next
       return res.status(409).json({ ok: false, code: "conflict",
         error: "The draft changed since you opened it. Reload and review it before publishing." });
     }
-    const invalid = validateContent(rows[0].draft);
+    // Publishing also checks ids (e.g. two case studies with one page address).
+    const invalid = validateContent(rows[0].draft, req.params.key);
     if (invalid) {
       await client.query("ROLLBACK");
       return res.status(400).json({ ok: false, error: invalid });

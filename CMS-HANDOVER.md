@@ -85,6 +85,19 @@ VITE_API_BASE_URL=http://localhost:4100 npx vite --port 5500
 
 Open `http://localhost:5500/admin`, sign in, set your own password.
 
+## Automated tests
+
+`npm run test:cms` (from the repo root) starts its own throwaway database, API and site
+on ports 55499 / 4199 / 5599, runs every check below plus the validation and upload rules,
+and stops them again. It refuses to use anything but a localhost database. CI runs it on
+every pull request (`.github/workflows/cms-e2e.yml`).
+
+`CMS_E2E_S3=1 npm run test:cms` also uploads a real image, PDF and video to S3 (under
+`cms/<yyyy>/<mm>/e2e-*`, using `server/.env`'s AWS keys), publishes them, checks they load
+on the site, and checks the bucket's CORS for the live origins. Last run (Dec 2026): 57/57
+pass, including the CORS checks. The bucket's CORS allows only the live site, so uploads
+from a local admin (localhost) won't work against the production bucket. That is expected.
+
 ## Test checklist
 
 - [ ] Sign in; wrong password is rejected; first sign-in forces a new password.
@@ -93,17 +106,18 @@ Open `http://localhost:5500/admin`, sign in, set your own password.
 - [ ] Save draft (don't publish) → **Preview** shows it with a yellow bar; a private window does not.
 - [ ] History → Restore an earlier version → it's live again.
 - [ ] People & careers → add an open role → appears on /careers; remove it → gone.
-- [ ] Case studies → add a case with a new page address → /case/<address> works.
+- [ ] Case studies → add a case → leave the page address empty, Save → it is filled from the title; /case/<address> works.
+- [ ] Give two cases (or two articles) the same address → Publish is refused.
 - [ ] Two browsers editing the same page → the second save gets a "someone else saved" conflict.
 - [ ] An editor-role account can save but not publish.
-- [ ] Uploads (needs the S3 setup below): image, PDF, MP4 → appear on the site.
+- [ ] Uploads (needs the S3 setup below): image, PDF, MP4 → appear on the site. SVG is refused.
 - [ ] With the API stopped, the public site still renders (built-in content).
 - [ ] All public pages look unchanged versus `feature/react-app` before anything is published.
 - [ ] Investors: DRHP/DAP/advert downloads and both DRHP videos still show the disclaimer every time.
 
 ## Pending before go-live
 
-1. **Test** — the checklist above, especially uploads (never tested against real S3).
+1. **Test** — `npm run test:cms` passes, and so does the real-S3 run (`CMS_E2E_S3=1`).
 2. **Deploy the API server** from this branch, with in `server/.env`:
    `NODE_ENV=production`, `ALLOWED_ORIGINS=https://integrumenergy.in,https://www.integrumenergy.in`
    (currently localhost), `HR_EMAIL`, `GENERAL_NOTIFY_EMAIL`, optional `CMS_PUBLIC_BASE_URL`.
@@ -111,6 +125,10 @@ Open `http://localhost:5500/admin`, sign in, set your own password.
    session cookie is `SameSite=None; Secure` and needs to be first-party.
 3. **AWS** — `DEPLOYMENT.md` § 5a: public read on `cms/*` only (résumés stay private), bucket CORS
    for `PUT` from the site origins, IAM `s3:PutObject` on `cms/*`.
+   **Done (Dec 2026):** the bucket policy used to allow public read on `integrum-s3/*`,
+   which exposed résumés under `careers-resumes/`. It is now `integrum-s3/cms/*`; checked that
+   an anonymous résumé request gets 403 and a `cms/` file gets 200. CORS for PUT from both
+   live origins is also in place (checked Dec 2026).
 4. **Build and deploy the frontend** from this branch with `VITE_API_BASE_URL` = the API URL.
    The SPA fallback already routes `/admin` to `index.html`.
 5. **Merge** `feature/cms` into `feature/react-app` once tested.

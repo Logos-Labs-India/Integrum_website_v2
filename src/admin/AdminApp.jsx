@@ -9,6 +9,7 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { api, ApiError } from "./api";
 import { SCHEMAS, findProblems, resolveSchema } from "./schemas";
+import { fillIds } from "./auto";
 import { GroupFields } from "./Fields";
 import { loadDefaults } from "../content/cms";
 import "./admin.css";
@@ -273,12 +274,15 @@ function Editor({ docKey, user, onBack }) {
     if (e instanceof ApiError && e.code === "conflict") setMsg({ kind: "error", text: e.message, reload: true });
   };
 
-  const save = async () => {
+  // New items get their page address / key here (from their title), so the
+  // editor sees it in the form as soon as the draft is saved.
+  const save = async (data = fillIds(schema.root, value)) => {
     setBusy("save"); setMsg(null);
     try {
-      const { draftRev } = await api("PUT", `/content/${docKey}`, { data: value, rev: doc.draftRev });
-      setDoc({ ...doc, draft: value, draftRev, hasUnpublished: true });
-      setSavedJSON(JSON.stringify(value));
+      const { draftRev } = await api("PUT", `/content/${docKey}`, { data, rev: doc.draftRev });
+      if (data !== value) setValue(data);
+      setDoc({ ...doc, draft: data, draftRev, hasUnpublished: true });
+      setSavedJSON(JSON.stringify(data));
       setMsg({ kind: "ok", text: isPublisher ? "Draft saved. Publish when you're ready." : "Draft saved. A publisher can now review and publish it." });
       return draftRev;
     } catch (e) {
@@ -290,15 +294,16 @@ function Editor({ docKey, user, onBack }) {
   };
 
   const publish = async () => {
-    const problems = findProblems(schema.root, value);
+    const data = fillIds(schema.root, value);
+    const problems = findProblems(schema.root, data);
     if (problems.length) {
       setMsg({ kind: "error", text: "Fix these before publishing:", list: problems.slice(0, 12) });
       return;
     }
     if (!window.confirm("Publish these changes to the live website?")) return;
     let rev = doc.draftRev;
-    if (dirty || !doc.draft) {
-      rev = await save();
+    if (dirty || !doc.draft || data !== value) {
+      rev = await save(data);
       if (rev == null) return;
     }
     setBusy("publish"); setMsg(null);
@@ -370,7 +375,7 @@ function Editor({ docKey, user, onBack }) {
         <button className="btn btn-ghost" onClick={() => setShowHistory(true)}>History</button>
         {doc.hasUnpublished && doc.published && <button className="btn btn-ghost" disabled={!!busy} onClick={discard}>Discard changes</button>}
         <button className="btn btn-ghost" disabled={!!busy} onClick={preview}>Preview</button>
-        <button className="btn btn-ghost" disabled={!!busy || !dirty} onClick={save}>{busy === "save" ? "Saving…" : "Save draft"}</button>
+        <button className="btn btn-ghost" disabled={!!busy || !dirty} onClick={() => save()}>{busy === "save" ? "Saving…" : "Save draft"}</button>
         {isPublisher && (
           <button className="btn btn-primary" disabled={!!busy || !hasUnpublished} onClick={publish}>
             {busy === "publish" ? "Publishing…" : "Publish"}

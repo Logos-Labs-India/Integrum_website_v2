@@ -283,6 +283,12 @@ saves drafts; a **publisher** also publishes and restores earlier versions.
    }
    ```
 
+   Never use `integrum-s3/*`: that makes the résumés public too. The API refuses to
+   start if `CMS_UPLOAD_PREFIX` and `S3_RESUME_PREFIX` are the same or nested.
+
+   SVG cannot be uploaded: an SVG can carry script that runs when the public file
+   is opened directly. The site's own SVGs (logo, icons) stay in `/assets`.
+
    (Block Public Access must allow bucket policies for this to take effect.
    Alternatively, serve `cms/*` through CloudFront with Origin Access Control
    and set `CMS_PUBLIC_BASE_URL` to that domain — the bucket stays fully
