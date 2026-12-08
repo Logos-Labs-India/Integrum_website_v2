@@ -1,0 +1,42 @@
+# CMS end-to-end tests (tests/cms-e2e) on every push and pull request that
+# touches the site, the server or the tests. Runs against a throwaway PGlite
+# database and placeholder AWS settings — the real-S3 upload checks are opt-in
+# (CMS_E2E_S3=1) and run locally with real keys, not here.
+name: CMS end-to-end
+
+on:
+  pull_request:
+  push:
+    branches: [main, feature/react-app, feature/cms]
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+
+      - name: Install site dependencies
+        run: npm ci
+
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+
+      - name: Production build compiles
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: https://api.example.test
+
+      - name: CMS end-to-end tests
+        run: npm run test:cms
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
