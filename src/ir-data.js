@@ -61,6 +61,7 @@ export const IR_SECTIONS = [
       { key:"meetings", label:"Board & general meetings" },
       { key:"ballot",   label:"Postal ballot" },
       { key:"boardcomm", label:"Board and Committees" },
+      { key:"trading",   label:"Trading License" },
     ] },
 
   { key:"press", label:"Press releases", kind:"docs",
@@ -271,6 +272,9 @@ export const IR_DOCS = [
   { sec:"announcements", grp:"boardcomm",
     t:"Terms and conditions for appointment of Independent Directors",
     url:"/assets/governance/IEIL-Terms-of-Appointment-Independent-Directors.pdf", size:"228 KB" },
+  { sec:"announcements", grp:"trading", d:"2026-12-17", fy:"FY27",
+    t:"Application to CERC for grant of an inter-state trading licence — Integrum Energy Markets Private Limited",
+    url:"/assets/announcements/IEMPL-Inter-State-Trading-Licence-Application.pdf", size:"12.2 MB" },
   { sec:"financials", grp:"ratings",
     t:"Credit rating report — Integrum Energy Infrastructure Limited",
     url:"/assets/financials/IEIL-Credit-Rating-Report.pdf", size:"290 KB" },
